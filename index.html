@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>RBFL Scoreboard Professional</title>
+    <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-database-compat.js"></script>
+    <style>
+        body {
+            margin: 0; padding: 0; overflow: hidden;
+            background: transparent;
+            font-family: 'Segoe UI', Roboto, sans-serif;
+            color: white;
+            text-transform: uppercase;
+        }
+
+        .scoreboard-container {
+            position: absolute;
+            top: 40px;
+            left: 40px;
+            display: flex;
+            align-items: stretch;
+            background: rgba(20, 20, 20, 0.95);
+            height: 90px; /* Немного увеличили высоту */
+            border-bottom: 4px solid #1e7b4d;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.6);
+        }
+
+        /* Цветовые полосы */
+        .color-bar { width: 10px; height: 100%; }
+
+        /* Блок команд с выравниванием ОТ счета */
+        .team-box {
+            display: flex;
+            align-items: center;
+            min-width: 200px;
+            padding: 0 15px;
+        }
+
+        .home-name {
+            width: 100%;
+            text-align: right; /* Левая команда пишется к счету */
+            font-size: 26px;
+            font-weight: 800;
+        }
+
+        .away-name {
+            width: 100%;
+            text-align: left; /* Правая команда пишется от счета */
+            font-size: 26px;
+            font-weight: 800;
+        }
+
+        /* Счет */
+        .score-box {
+            background: #1e7b4d;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 0 20px;
+            font-size: 52px;
+            font-weight: 900;
+            min-width: 110px;
+        }
+
+        /* ЛОГОТИП (Сделан больше) */
+        .logo-box {
+            background: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 130px; /* Увеличено */
+            padding: 5px;
+            border-left: 3px solid #333;
+        }
+
+        .logo-box img {
+            max-height: 95%; /* Почти во всю высоту */
+            max-width: 95%;
+            object-fit: contain;
+        }
+
+        /* Таймер и Тайм */
+        .info-box {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            padding: 0 25px;
+            background: #000;
+            min-width: 130px;
+            text-align: center;
+            border-left: 2px solid #333;
+        }
+
+        .timer {
+            font-size: 30px;
+            font-weight: 800;
+            line-height: 1;
+        }
+
+        .half-label {
+            font-size: 15px;
+            font-weight: 900;
+            color: #1e7b4d;
+            margin-top: 5px;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="scoreboard-container">
+        <div id="barHome" class="color-bar"></div>
+        <div class="team-box">
+            <div class="home-name" id="displayHomeName">HOME</div>
+        </div>
+
+        <div class="score-box">
+            <span id="displayHomeScore">0</span>:<span id="displayAwayScore">0</span>
+        </div>
+
+        <div class="team-box">
+            <div class="away-name" id="displayAwayName">AWAY</div>
+        </div>
+        <div id="barAway" class="color-bar"></div>
+
+        <div class="logo-box">
+            <img src="Logo.jpg" alt="РБФЛ">
+        </div>
+
+        <div class="info-box">
+            <div class="timer" id="displayTimer">00:00</div>
+            <div class="half-label"><span id="displayPeriod">1</span> ТАЙМ</div>
+        </div>
+    </div>
+
+    <script>
+        const firebaseConfig = {
+            apiKey: "AIzaSyClxwTPMqybIpYEllgyL6_H5an_1N05kzM",
+            authDomain: "scoreboard-6f187.firebaseapp.com",
+            databaseURL: "https://scoreboard-6f187-default-rtdb.firebaseio.com",
+            projectId: "scoreboard-6f187",
+            storageBucket: "scoreboard-6f187.firebasestorage.app",
+            messagingSenderId: "357357389212",
+            appId: "1:357357389212:web:c1f13292a9ec0745afb459"
+        };
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+
+        db.ref('match').on('value', (snapshot) => {
+            const data = snapshot.val();
+            if (!data) return;
+
+            document.getElementById('displayHomeName').innerText = data.homeName || 'HOME';
+            document.getElementById('displayAwayName').innerText = data.awayName || 'AWAY';
+            document.getElementById('displayHomeScore').innerText = data.homeScore || 0;
+            document.getElementById('displayAwayScore').innerText = data.awayScore || 0;
+            document.getElementById('displayPeriod').innerText = data.period || 1;
+            
+            document.getElementById('barHome').style.backgroundColor = data.homeColor || '#ff0000';
+            document.getElementById('barAway').style.backgroundColor = data.awayColor || '#0000ff';
+            
+            if (data.timer) {
+                let m = data.timer.minutes;
+                let s = data.timer.seconds;
+                document.getElementById('displayTimer').innerText =
+                    (m < 10 ? '0' + m : m) + ':' + (s < 10 ? '0' + s : s);
+            }
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Табло РБФЛ</title>
+    <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-database-compat.js"></script>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #1a1a1a; color: white; padding: 20px; display: flex; flex-direction: column; align-items: center; }
+        .card { background: #2d2d2d; padding: 20px; border-radius: 12px; margin-bottom: 15px; width: 100%; max-width: 400px; box-shadow: 0 4px 15px rgba(0,0,0,0.3); }
+        h2, h3 { margin-top: 0; color: #4CAF50; text-align: center; }
+        input[type="text"] { width: calc(100% - 22px); padding: 10px; margin: 10px 0; border-radius: 5px; border: 1px solid #444; background: #111; color: white; }
+        .flex { display: flex; justify-content: space-between; gap: 10px; margin-top: 10px; }
+        button { flex: 1; padding: 12px; cursor: pointer; border: none; border-radius: 5px; font-weight: bold; transition: 0.2s; }
+        .btn-update { background: #4CAF50; color: white; width: 100%; margin-top: 10px; }
+        .btn-plus { background: #2196F3; color: white; font-size: 1.2em; height: 60px; }
+        .btn-minus { background: #555; color: white; margin-top: 5px; }
+        .btn-reset-score { background: #f44336; color: white; width: 100%; margin-top: 15px; text-transform: uppercase; font-size: 0.8em; }
+        .btn-timer { background: #ff9800; color: white; }
+        .btn-start { background: #4CAF50; color: white; font-size: 1.1em; }
+        .btn-stop { background: #f44336; color: white; }
+        .team-label-admin { font-weight: bold; margin-bottom: 8px; color: #4CAF50; font-size: 1.1em; text-transform: uppercase; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .timer-display { font-size: 2.5em; text-align: center; font-family: monospace; margin: 10px 0; color: #ff9800; font-weight: bold; }
+        label { font-size: 0.9em; color: #aaa; }
+    </style>
+</head>
+<body>
+
+    <h2>Панель управления табло</h2>
+
+    <div class="card">
+        <h3>Настройки команд</h3>
+        <input type="text" id="teamHome" placeholder="Хозяева (10 зн.)" maxlength="10">
+        <input type="color" id="colorHome" value="#ff0000" style="width:100%; height:30px; border:none; cursor:pointer; margin-bottom:10px;">
+        
+        <input type="text" id="teamAway" placeholder="Гости (10 зн.)" maxlength="10">
+        <input type="color" id="colorAway" value="#0000ff" style="width:100%; height:30px; border:none; cursor:pointer;">
+        
+        <button class="btn-update" onclick="updateTeams()">ОБНОВИТЬ НАЗВАНИЯ</button>
+    </div>
+
+    <div class="card">
+        <h3>Управление счетом</h3>
+        <div class="flex">
+            <div style="text-align:center; flex:1; max-width: 48%;">
+                <div id="adminHomeLabel" class="team-label-admin">ХОЗЯЕВА</div>
+                <button class="btn-plus" onclick="changeScore('home', 1)">+1</button>
+                <button class="btn-minus" onclick="changeScore('home', -1)">-1</button>
+            </div>
+            <div style="text-align:center; flex:1; max-width: 48%;">
+                <div id="adminAwayLabel" class="team-label-admin">ГОСТИ</div>
+                <button class="btn-plus" onclick="changeScore('away', 1)">+1</button>
+                <button class="btn-minus" onclick="changeScore('away', -1)">-1</button>
+            </div>
+        </div>
+        <button class="btn-reset-score" onclick="resetScore()">Обнулить счет</button>
+    </div>
+
+    <div class="card">
+        <h3>Время и Тайм</h3>
+        <div id="adminTimerDisplay" class="timer-display">00:00</div>
+        <div class="flex">
+            <button class="btn-timer" onclick="setTimer(20)">20 МИН</button>
+            <button class="btn-timer" onclick="setTimer(25)">25 МИН</button>
+        </div>
+        <div class="flex">
+            <button id="startBtn" class="btn-start" onclick="toggleTimer()">СТАРТ</button>
+            <button class="btn-minus" onclick="resetTimer()">СБРОС ВРЕМЕНИ</button>
+        </div>
+        <div class="flex" style="margin-top:15px;">
+            <button style="background:#1e7b4d; color:white;" onclick="setPeriod(1)">1 ТАЙМ</button>
+            <button style="background:#1e7b4d; color:white;" onclick="setPeriod(2)">2 ТАЙМ</button>
+        </div>
+    </div>
+
+    <script>
+        const firebaseConfig = {
+            apiKey: "AIzaSyClxwTPMqybIpYEllgyL6_H5an_1N05kzM",
+            authDomain: "scoreboard-6f187.firebaseapp.com",
+            databaseURL: "https://scoreboard-6f187-default-rtdb.firebaseio.com",
+            projectId: "scoreboard-6f187",
+            storageBucket: "scoreboard-6f187.firebasestorage.app",
+            messagingSenderId: "357357389212",
+            appId: "1:357357389212:web:c1f13292a9ec0745afb459"
+        };
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+
+        // СЛУШАЕМ ИЗМЕНЕНИЯ ДЛЯ ОБНОВЛЕНИЯ НАЗВАНИЙ В АДМИНКЕ
+        db.ref('match').on('value', (snapshot) => {
+            const data = snapshot.val();
+            if (data) {
+                document.getElementById('adminHomeLabel').innerText = data.homeName || "ХОЗЯЕВА";
+                document.getElementById('adminAwayLabel').innerText = data.awayName || "ГОСТИ";
+                
+                // Также обновляем таймер в админке
+                if (data.timer) {
+                    let display = (data.timer.minutes < 10 ? '0' + data.timer.minutes : data.timer.minutes) + ':' + (data.timer.seconds < 10 ? '0' + data.timer.seconds : data.timer.seconds);
+                    document.getElementById('adminTimerDisplay').innerText = display;
+                    document.getElementById('startBtn').innerText = data.timer.running ? "ПАУЗА" : "СТАРТ";
+                    document.getElementById('startBtn').className = data.timer.running ? "btn-stop" : "btn-start";
+                }
+            }
+        });
+
+        function updateTeams() {
+            db.ref('match').update({
+                homeName: document.getElementById('teamHome').value || "ХОЗЯЕВА",
+                awayName: document.getElementById('teamAway').value || "ГОСТИ",
+                homeColor: document.getElementById('colorHome').value,
+                awayColor: document.getElementById('colorAway').value
+            });
+        }
+
+        function changeScore(team, val) {
+            db.ref('match/' + team + 'Score').transaction(s => {
+                let newScore = (s || 0) + val;
+                return newScore < 0 ? 0 : newScore;
+            });
+        }
+
+        function resetScore() {
+            if(confirm("Сбросить счет на 0:0?")) {
+                db.ref('match').update({ homeScore: 0, awayScore: 0 });
+            }
+        }
+
+        function setPeriod(p) { db.ref('match/period').set(p); }
+
+        function setTimer(m) {
+            db.ref('match/timer').update({ minutes: m, seconds: 0, running: false });
+        }
+
+        function toggleTimer() {
+            db.ref('match/timer/running').transaction(r => !r);
+        }
+
+        function resetTimer() {
+            db.ref('match/timer').update({ minutes: 0, seconds: 0, running: false });
+        }
+
+        // ЛОГИКА ТАЙМЕРА
+        setInterval(() => {
+            db.ref('match/timer').once('value', snapshot => {
+                let t = snapshot.val();
+                if (t && t.running) {
+                    let totalSec = t.minutes * 60 + t.seconds;
+                    if (totalSec > 0) {
+                        totalSec--;
+                        db.ref('match/timer').update({
+                            minutes: Math.floor(totalSec / 60),
+                            seconds: totalSec % 60
+                        });
+                    } else {
+                        db.ref('match/timer/running').set(false);
+                    }
+                }
+            });
+        }, 1000);
+    </script>
+</body>
+</html>
